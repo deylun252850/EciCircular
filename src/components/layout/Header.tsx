@@ -19,7 +19,13 @@ export function Header({ view, requestCount, onNavigate }: HeaderProps) {
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <button onClick={() => onNavigate('home')} className="group flex items-center gap-2.5 text-left">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-eco-800 to-eco-600 text-xl text-white shadow-sm transition-transform group-hover:scale-105">♻</span>
+          <img
+            src="/images/brand/logo-header.png"
+            alt="Símbolo de EcoCircular"
+            width={130}
+            height={160}
+            className="h-10 w-10 shrink-0 rounded-xl border border-emerald-100 bg-white p-1 object-contain shadow-sm transition-transform group-hover:scale-105"
+          />
           <span>
             <span className="flex items-center gap-1 font-extrabold text-xl text-eco-950">Eco<span className="text-eco-600">Circular</span><span className="ml-1 rounded border border-eco-200 bg-eco-100 px-1.5 py-0.5 text-[10px] uppercase text-eco-800">BO</span></span>
             <span className="block text-[11px] font-medium leading-none text-slate-500">Gestión & Educación Ambiental</span>

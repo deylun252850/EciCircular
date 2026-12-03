@@ -5,7 +5,7 @@ export function Footer({ onNavigate }: { onNavigate: (view: View) => void }) {
     <footer className="mt-auto border-t border-slate-800 bg-slate-900 py-10 text-xs text-slate-400">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 sm:px-6 md:grid-cols-4">
         <div className="space-y-2 md:col-span-2">
-          <div className="flex items-center gap-2 text-base font-bold text-white"><span className="text-eco-400">●</span> EcoCircular Bolivia</div>
+          <div className="flex items-center gap-2 text-base font-bold text-white"><img src="/images/brand/logo-icon.png" alt="" width={24} height={24} className="h-6 w-6 rounded-full bg-white object-contain" /> EcoCircular Bolivia</div>
           <p className="max-w-sm leading-relaxed">Prototipo funcional de economía circular y educación ambiental. Desarrollado con tecnología web moderna e inteligencia artificial multimodal para mitigar la contaminación urbana.</p>
           <p className="text-[10px]">© 2026 EcoCircular — Datos demostrativos para presentación técnica.</p>
         </div>

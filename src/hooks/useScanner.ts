@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeWithGemini } from '../services/geminiService';
+import { createAnalysisGate } from '../services/analysisGate.mjs';
 import { readImageFile, validateImageDataUrl } from '../services/imageService';
 import type { WasteAnalysis, WasteSample } from '../types';
+
+interface ActiveAnalysis {
+  controller: AbortController;
+  timedOut: boolean;
+  cancelledByUser: boolean;
+}
 
 export function useScanner() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraRequestRef = useRef(0);
   const imageSelectionRef = useRef(0);
-  const analysisAbortRef = useRef<AbortController | null>(null);
+  const analysisAbortRef = useRef<ActiveAnalysis | null>(null);
+  const analysisGateRef = useRef(createAnalysisGate());
   const [image, setImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<WasteAnalysis | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -19,10 +27,15 @@ export function useScanner() {
   const [validationMessage, setValidationMessage] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
 
-  const cancelAnalysis = useCallback(() => {
-    analysisAbortRef.current?.abort();
-    analysisAbortRef.current = null;
-    setAnalyzing(false);
+  const cancelAnalysis = useCallback((showNotice = false) => {
+    const active = analysisAbortRef.current;
+    if (!active) return;
+    active.cancelledByUser = showNotice;
+    active.controller.abort(new DOMException('Analysis cancelled', 'AbortError'));
+    if (showNotice) {
+      setAnalysis(null);
+      setAnalysisError('Análisis cancelado.');
+    }
   }, []);
 
   const stopCamera = useCallback(() => {
@@ -38,7 +51,7 @@ export function useScanner() {
 
   useEffect(() => () => {
     stopCamera();
-    analysisAbortRef.current?.abort();
+    analysisAbortRef.current?.controller.abort(new DOMException('Scanner unmounted', 'AbortError'));
   }, [stopCamera]);
 
   const startCamera = async () => {
@@ -108,6 +121,7 @@ export function useScanner() {
       if (selectionId !== imageSelectionRef.current) return;
       setImage(null);
       setAnalysis(null);
+      setAnalysisError('');
       setImageValidation('invalid');
       setFileError(error instanceof Error ? error.message : 'No se pudo leer la imagen.');
       setValidationMessage('');
@@ -128,10 +142,14 @@ export function useScanner() {
 
   const analyze = async () => {
     if (!image || imageValidation !== 'ready' || analysis?.isDemo) return;
-    cancelAnalysis();
+    if (!analysisGateRef.current.tryAcquire()) return;
     const controller = new AbortController();
-    analysisAbortRef.current = controller;
-    const timeoutId = window.setTimeout(() => controller.abort(new Error('Se agotó el tiempo de espera del análisis.')), 45000);
+    const active: ActiveAnalysis = { controller, timedOut: false, cancelledByUser: false };
+    analysisAbortRef.current = active;
+    const timeoutId = window.setTimeout(() => {
+      active.timedOut = true;
+      controller.abort(new DOMException('Analysis request timed out', 'TimeoutError'));
+    }, 30000);
     setAnalyzing(true);
     setAnalysis(null);
     setAnalysisError('');
@@ -143,9 +161,13 @@ export function useScanner() {
         setAnalysisError(result.explanation || 'Ocurrió un error técnico durante el análisis.');
       }
     } catch (error) {
-      if (controller.signal.aborted && analysisAbortRef.current !== controller) return;
-      if (controller.signal.aborted) {
+      if (analysisAbortRef.current !== active) return;
+      if (active.cancelledByUser) {
+        setAnalysisError('Análisis cancelado.');
+      } else if (active.timedOut) {
         setAnalysisError('El análisis tardó demasiado y se canceló. Revisa tu conexión e inténtalo nuevamente.');
+      } else if (controller.signal.aborted) {
+        return;
       } else {
         const message = error instanceof Error ? error.message : 'No se pudo analizar la imagen.';
         setAnalysis({
@@ -166,8 +188,9 @@ export function useScanner() {
       }
     } finally {
       window.clearTimeout(timeoutId);
-      if (analysisAbortRef.current === controller) {
+      if (analysisAbortRef.current === active) {
         analysisAbortRef.current = null;
+        analysisGateRef.current.release();
         setAnalyzing(false);
       }
     }

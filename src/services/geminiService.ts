@@ -1,5 +1,7 @@
 import type { WasteAnalysis } from '../types';
+import { inferMaterialId } from '../data/agencies';
 import { apiUrl } from './api';
+import { sanitizeReusePayload } from './reuseContract.mjs';
 
 export class AnalysisRequestError extends Error {
   constructor(message: string, readonly code?: string) {
@@ -56,19 +58,29 @@ export async function analyzeWithGemini(imageDataUrl: string, signal: AbortSigna
       .filter((item) => item.object || item.material)
     : [];
 
+  const object = typeof data.object === 'string' ? data.object : null;
+  const material = typeof data.material === 'string' ? data.material : null;
+  const specific = typeof data.specific === 'string' ? data.specific : null;
+  const reuseFields = sanitizeReusePayload(data, {
+    object,
+    material,
+    materialId: inferMaterialId(material ?? '') || inferMaterialId(specific ?? ''),
+  });
+
   return {
     status: data.status!,
     items,
-    object: typeof data.object === 'string' ? data.object : null,
-    material: typeof data.material === 'string' ? data.material : null,
-    specific: typeof data.specific === 'string' ? data.specific : null,
+    object,
+    material,
+    specific,
     resinCode: typeof data.resinCode === 'string' ? data.resinCode : null,
     visibleCondition: typeof data.visibleCondition === 'string' ? data.visibleCondition : null,
     confidence: typeof data.confidence === 'string' ? data.confidence : null,
     recyclable: data.recyclable,
     explanation: typeof data.explanation === 'string' ? data.explanation : '',
     recommendations: Array.isArray(data.recommendations) ? data.recommendations.filter((item): item is string => typeof item === 'string') : [],
-    reuseIdeas: Array.isArray(data.reuseIdeas) ? data.reuseIdeas.filter((item): item is string => typeof item === 'string') : [],
+    ...reuseFields,
+    reuseIdeas: reuseFields.reuseIdeas ?? [],
     warnings: Array.isArray(data.warnings) ? data.warnings.filter((item): item is string => typeof item === 'string') : [],
   };
 }

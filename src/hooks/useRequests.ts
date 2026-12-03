@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
-import { loadRequests, saveRequests } from '../services/storageService';
+import { useCallback, useEffect, useState } from 'react';
+import { clearRequests as clearStoredRequests, createRequest, deleteRequest as deleteStoredRequest, loadRequests } from '../services/storageService';
 import type { RecyclingRequest } from '../types';
 
 export function useRequests() {
   const [requests, setRequests] = useState<RecyclingRequest[]>([]);
   const [storageError, setStorageError] = useState(false);
-  const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -16,12 +15,10 @@ export function useRequests() {
         if (active) {
           setRequests(data);
           setStorageError(false);
-          setHasLoaded(true);
         }
       } catch {
         if (active) {
           setStorageError(true);
-          setHasLoaded(true);
         }
       }
     }
@@ -32,17 +29,42 @@ export function useRequests() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!hasLoaded) {
-      return;
-    }
-
-    void saveRequests(requests).then((ok) => {
-      setStorageError(!ok);
-    }).catch(() => {
+  const addRequest = useCallback(async (request: RecyclingRequest) => {
+    try {
+      const savedRequest = await createRequest(request);
+      setRequests((current) => [
+        savedRequest,
+        ...current.filter((item) => item.id !== savedRequest.id),
+      ]);
+      setStorageError(false);
+      return savedRequest;
+    } catch (error) {
       setStorageError(true);
-    });
-  }, [hasLoaded, requests]);
+      throw error;
+    }
+  }, []);
 
-  return { requests, setRequests, storageError };
+  const deleteRequest = useCallback(async (id: string) => {
+    try {
+      await deleteStoredRequest(id);
+      setRequests((current) => current.filter((item) => item.id !== id));
+      setStorageError(false);
+    } catch (error) {
+      setStorageError(true);
+      throw error;
+    }
+  }, []);
+
+  const clearRequests = useCallback(async () => {
+    try {
+      await clearStoredRequests();
+      setRequests([]);
+      setStorageError(false);
+    } catch (error) {
+      setStorageError(true);
+      throw error;
+    }
+  }, []);
+
+  return { requests, addRequest, deleteRequest, clearRequests, storageError };
 }

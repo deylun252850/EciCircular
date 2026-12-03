@@ -34,4 +34,6 @@ body {
   body * { visibility: hidden; }
   .receipt-print, .receipt-print * { visibility: visible; }
   .receipt-print { position: absolute; inset: 0; width: 100%; border: 0; box-shadow: none; }
+  .receipt-actions { display: none !important; }
+  header, nav, footer { display: none !important; }
 }
